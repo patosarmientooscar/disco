@@ -237,7 +237,7 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
   // las fotos de los sectores (se preparan la primera vez que hacen falta)
   const sectorTex = [];
   let sectorPhotos = [];
-  if (list) import('./servicios-data.js').then((m) => { sectorPhotos = m.sectors.map((s) => s.photo?.src || null); }).catch(() => {});
+  if (list) import('./servicios-data.js').then((m) => { sectorPhotos = m.sectors.map((s) => s.photos?.[0]?.src || null); }).catch(() => {});
   const loader = new THREE.TextureLoader();
   const sectorEnv = (i) => {
     if (sectorTex[i] !== undefined || !sectorPhotos[i]) return sectorTex[i] || null;

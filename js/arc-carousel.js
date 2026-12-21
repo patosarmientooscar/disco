@@ -33,8 +33,11 @@ export function initArcCarousel({ root, items, gsap, ScrollTrigger, lenis, loop,
   const ring = root.querySelector('[data-arc-ring]');
   const cap = root.querySelector('[data-arc-cap]');
   const live = root.querySelector('[data-arc-live]');
-  const card = (it, i, copy) => `<div class="arc__card" data-arc-card="${i}"${copy ? ' aria-hidden="true"' : ` role="button" tabindex="0" aria-label="${esc(it.name)}, ${i + 1} de ${n}"`}>
-      ${it.photo ? `<img src="${esc(it.photo.src)}" width="${it.photo.w}" height="${it.photo.h}" sizes="(max-width: 639px) 70vw, 34vw" alt="${copy ? '' : esc(it.photo.alt || '')}" loading="lazy" decoding="async">` : ''}
+  // BJ: cada sector, varias fotos (photos); la vuelta 0 de la rueda lleva la principal y cada copia (vuelta 1, 2…), la
+  // siguiente, así no se repiten
+  const photoOf = (it, turn = 0) => (it.photos?.length ? it.photos[turn % it.photos.length] : null);
+  const card = (it, i, copy, ph = photoOf(it)) => `<div class="arc__card" data-arc-card="${i}"${copy ? ' aria-hidden="true"' : ` role="button" tabindex="0" aria-label="${esc(it.name)}, ${i + 1} de ${n}"`}>
+      ${ph ? `<img src="${esc(ph.src)}" width="${ph.w}" height="${ph.h}" sizes="(max-width: 639px) 70vw, 34vw" alt="${copy ? '' : esc(ph.alt || '')}"${ph.pos ? ` style="object-position: ${esc(ph.pos)}"` : ''} loading="lazy" decoding="async">` : ''}
     </div>`;
 
   // movimiento reducido: una fila de tarjetas normales, cada una con su texto debajo
@@ -46,7 +49,7 @@ export function initArcCarousel({ root, items, gsap, ScrollTrigger, lenis, loop,
 
   // la rueda: la lista repetida hasta tener al menos RING tarjetas
   const size = Math.ceil(RING / n) * n;
-  ring.innerHTML = Array.from({ length: size }, (_, i) => card(items[i % n], i % n, i >= n)).join('');
+  ring.innerHTML = Array.from({ length: size }, (_, i) => card(items[i % n], i % n, i >= n, photoOf(items[i % n], Math.floor(i / n)))).join('');
   const cards = [...ring.children];
   const offsetOf = (i, pos) => { let d = (((i - pos) % size) + size) % size; if (d >= size / 2) d -= size; return d; };
 
