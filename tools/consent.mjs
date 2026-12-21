@@ -7,6 +7,7 @@
 // hace publicidad). Si ya aceptó la analítica (localStorage disco_consent con v 1 y de hace < 12 meses: la misma regla
 // que js/consent.js), se concede ahí mismo, antes de gtm.js. Luego el evento 'gtm.js' del fragmento oficial de GTM (sin
 // él no se dispara el activador "Todas las páginas": GA4 no enviaba nada) y el aviso: js/consent.js + css/consent.css.
+// BJ: gtm.js se pide con el load de la página (o a los 3,5 s): no compite con el primer pintado ni con el LCP.
 // El <meta charset> va delante del bloque (tiene que quedar en los primeros 1024 bytes de la página).
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';

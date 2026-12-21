@@ -54,7 +54,7 @@ export const config = {
   pageHeroes: {
     servicios: { video: 'assets/paginas/servicios-bg-hq.mp4', videoSm: 'assets/paginas/servicios-bg-hq-1280.mp4', poster: 'assets/paginas/servicios-poster-hq.webp', pos: '50% 50%', start: 0, fps: 30 },
     // la bola real etalonada en naranja, v3 (solo la parte oscura, grande, estabilizada y con la exposición constante;
-    // bucle perfecto de 3,17 s): 2560 en horizontal (1280 solo con ahorro de datos o conexión lenta) y su versión
+    // bucle perfecto de 3,17 s): 2560 en horizontal (1280 con ahorro de datos, conexión lenta o un móvil en horizontal) y su versión
     // vertical; pos: el centro de la bola en cada una, medido en su póster (nunca se sale del encuadre). always: gira
     // siempre (js/page-hero.js). Sin destello (js/portfolio-hero.js). Los de antes, en legacy/portfolio-hero-bola-v2/
     // y legacy/portfolio-hero-bola-azul/

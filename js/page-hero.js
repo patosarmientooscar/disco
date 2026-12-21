@@ -1,5 +1,5 @@
 import { config } from './config.js';
-import { gpuOK, afterLoad } from './gpu.js';
+import { gpuOK, afterLoad, afterPaint } from './gpu.js';
 
 // Hero de las páginas interiores (Servicios, Portfolio, Nosotros, Contacto; css/page-hero.css). Cada página solo
 // declara su contenido en <section class="pgh" data-page-hero="clave"> (la etiqueta de la página, que es su h1; el
@@ -14,6 +14,8 @@ const ENTER = { flash: 0.56, tag: 0.15, head: 0.3, duration: 1.1, stagger: 0.08,
 const READY_MS = 3000;                           // el vídeo arranca con canplaythrough o a los 3 s (lo primero)
 const HINT = 3000;                               // ms sin tocar el destello: aparece "Arrastra el destello"
 const NARROW = '(max-width: 899px)';
+// BJ: un móvil en horizontal (táctil y poco alto, como AY-K) nunca recibe el vídeo grande (2560 / 1920)
+const PHONE_LAND = '(pointer: coarse) and (max-height: 500px)';
 // pantalla en vertical (la versión vertical del vídeo del hero, si la hay)
 export const portraitView = () => matchMedia('(orientation: portrait)').matches || innerHeight / innerWidth > 1.1;
 
@@ -98,7 +100,7 @@ export function initPageHero({ gsap, ScrollTrigger, lenis, loop, reduced, arrive
   const slow = conn.saveData || /2g|3g/.test(conn.effectiveType || '');
   const pick = () => {
     if (cfg.videoPortrait && portraitView()) return { v: 'portrait', src: cfg.videoPortrait, poster: cfg.posterPortrait || cfg.poster, pos: cfg.posPortrait || cfg.pos };
-    const small = cfg.videoPortrait ? slow : matchMedia(NARROW).matches || slow;
+    const small = cfg.videoPortrait ? slow || matchMedia(PHONE_LAND).matches : matchMedia(NARROW).matches || slow;
     return { v: 'land', src: small ? cfg.videoSm || cfg.video : cfg.video, poster: cfg.poster, pos: cfg.pos };
   };
   let version = pick();
@@ -193,7 +195,9 @@ export function initPageHero({ gsap, ScrollTrigger, lenis, loop, reduced, arrive
     window.addEventListener('resize', ps.maniMeasure);
     return { target: () => ps.maniPose(lenis.scroll), relay: ps.relay, gate };
   }) : Promise.resolve(null));
-  const star = cfg.star === false || !gpuOK() ? Promise.resolve(null) : Promise.all([import('./hero-star.js'), handoff()])
+  // (BJ: three y el GLB, después del primer pintado y en el primer rato libre (js/gpu.js → afterPaint): el póster sale
+  // antes; el destello entra igual, con su flash, en cuanto llega)
+  const star = cfg.star === false || !gpuOK() ? Promise.resolve(null) : afterPaint().then(() => Promise.all([import('./hero-star.js'), handoff()]))
     .then(([m, h]) => m.createHeroStar({ gsap, lenis, stage, video, state, loop, reduced, handoff: h, onInteract: () => { interacted = true; hideHint(); } }))
     .catch(() => null);
 

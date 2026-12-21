@@ -14,9 +14,18 @@
     } catch (e) {}
     dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
   </script>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WFZ68SD9"></script>
-  <link rel="stylesheet" href="css/consent.css?v=754e23a-9d9d17" media="print" onload="this.media='all'">
-  <script src="js/consent.js?v=754e23a-9d9d17" defer></script>
+  <script>
+    // BJ: gtm.js (180 KB) no compite con el primer pintado: se pide con el load de la página (o a los 3,5 s, lo primero).
+    // El consentimiento y el evento 'gtm.js' ya están en el dataLayer: al llegar, GTM los procesa (la visita se cuenta).
+    (function () {
+      var done = false;
+      function gtm() { if (done) return; done = true; var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-WFZ68SD9'; document.head.appendChild(s); }
+      if (document.readyState === 'complete') gtm(); else window.addEventListener('load', gtm, { once: true });
+      setTimeout(gtm, 3500);
+    })();
+  </script>
+  <link rel="stylesheet" href="css/consent.css" media="print" onload="this.media='all'">
+  <script src="js/consent.js" defer></script>
   <!-- /consent:head -->
   <!-- abierto con doble clic (file://): salta al servidor local o explica cómo encenderlo -->
   <script src="js/file-guard.js?v=754e23a-9d9d17" defer></script>
@@ -53,7 +62,7 @@
   <link rel="preload" href="assets/fonts/clash-display-500.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="assets/fonts/clash-display-600.woff2" as="font" type="font/woff2" crossorigin>
   <!-- AR-D: el destello del hero, en paralelo con el resto (js/star-core.js lo pide con fetch) -->
-  <link rel="preload" href="assets/3d/disco-star.glb" as="fetch" crossorigin>
+  <link rel="preload" href="assets/3d/disco-star.glb" as="fetch" crossorigin fetchpriority="low">
   <style>
     @font-face{font-family:'Clash Display';src:url(assets/fonts/clash-display-400.woff2) format('woff2');font-weight:400;font-style:normal;font-display:swap}
     @font-face{font-family:'Clash Display';src:url(assets/fonts/clash-display-500.woff2) format('woff2');font-weight:500;font-style:normal;font-display:swap}

@@ -11,7 +11,16 @@
     } catch (e) {}
     dataLayer.push({ 'gtm.start': new Date().getTime(), event: 'gtm.js' });
   </script>
-  <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-WFZ68SD9"></script>
+  <script>
+    // BJ: gtm.js (180 KB) no compite con el primer pintado: se pide con el load de la página (o a los 3,5 s, lo primero).
+    // El consentimiento y el evento 'gtm.js' ya están en el dataLayer: al llegar, GTM los procesa (la visita se cuenta).
+    (function () {
+      var done = false;
+      function gtm() { if (done) return; done = true; var s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtm.js?id=GTM-WFZ68SD9'; document.head.appendChild(s); }
+      if (document.readyState === 'complete') gtm(); else window.addEventListener('load', gtm, { once: true });
+      setTimeout(gtm, 3500);
+    })();
+  </script>
   <link rel="stylesheet" href="css/consent.css" media="print" onload="this.media='all'">
   <script src="js/consent.js" defer></script>
   <!-- /consent:head -->
