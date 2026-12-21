@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { finStop } from './fin.js';
 import { MODEL_HEIGHT, ENV_INTENSITY, FOV, CAMERA_Z, loadModel, studio, mixEnv, drift, compileScene } from './star-core.js';
-import { gpuOK, levelDpr } from './gpu.js';
+import { gpuOK, levelDpr, dprTuner } from './gpu.js';
 import { createTrail } from './star-trail.js';
 import { createDodge } from './star-dodge.js';
 import { vp } from './viewport.js';
@@ -14,7 +14,8 @@ import { oldP } from './studio-cross.js';
 // js/star-core.js, común con las páginas interiores).
 // LA FUGAZ (js/star-trail.js, AR-A): la estela naranja le sigue siempre, por donde vaya (también arrastrado y en el
 // footer, donde se apaga con él). Movimiento reducido: sin fugaz.
-const MAX_DPR = matchMedia('(max-width: 767px)').matches ? 1.25 : 2; // móvil: como mucho 1.25
+// BJ: lienzo a pantalla completa: DPR como mucho 1.5 (móvil, 1). El destello se ve igual; se pinta a menos píxeles
+const MAX_DPR = matchMedia('(max-width: 767px)').matches ? 1 : 1.5;
 const HERO_SIZE = 0.45;             // alto del destello en el hero (fracción de la pantalla): el protagonista
 const HERO_SIZE_MOBILE = 0.34;
 const MOBILE = '(max-width: 639px)';
@@ -89,7 +90,11 @@ export function initStar({ gsap, ScrollTrigger, lenis, reduced, loop }) {
   } catch {
     return null; // sin WebGL: no se muestra nada
   }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, levelDpr(MAX_DPR)));
+  // (BJ: sin la comprobación síncrona de los shaders (getProgramInfoLog): esperaba a la GPU en mitad del scroll)
+  renderer.debug.checkShaderErrors = false;
+  // (BJ: calidad adaptativa, js/gpu.js → dprTuner: si va por debajo de 50 fps, menos resolución interna; si sobra, más)
+  const tuner = dprTuner({ max: () => Math.min(devicePixelRatio || 1, levelDpr(MAX_DPR)), apply: (d) => { renderer.setPixelRatio(d); resize(); } });
+  renderer.setPixelRatio(tuner.dpr);
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
@@ -282,6 +287,11 @@ export function initStar({ gsap, ScrollTrigger, lenis, reduced, loop }) {
   let frame = 0;
   let lastPx = 0;
   const heroEl = document.getElementById('hero-main');
+  // (BJ: su alto, en caché; leer offsetHeight en el loop, después de que GSAP escriba, forzaba el layout en cada fotograma)
+  let heroH = heroEl ? heroEl.offsetHeight : vp.h;
+  const measureHeroH = () => { heroH = heroEl ? heroEl.offsetHeight : vp.h; };
+  window.addEventListener('resize', measureHeroH);
+  if (heroEl && 'ResizeObserver' in window) new ResizeObserver(measureHeroH).observe(heroEl);
   const lastTarget = { ry: 0, position: new THREE.Vector3(), scale: 0 };
   let heroSpin = 0;
   // estudio 360° (js/studio.js): dibuja su panorama antes que el destello
@@ -390,7 +400,6 @@ export function initStar({ gsap, ScrollTrigger, lenis, reduced, loop }) {
 
     // modo frontal: en el centro del hero el destello mira a cámara con "disco" legible (w = 1);
     // al bajar se libera poco a poco la rotación del scroll (w → 0)
-    const heroH = heroEl ? heroEl.offsetHeight : vp.h;
     const w = 1 - THREE.MathUtils.smoothstep(lenis.scroll, 0, FRONT_ZONE * heroH);
 
     // giro extra por la velocidad del scroll: más rápido, más gira; al parar frena suave
@@ -484,6 +493,7 @@ export function initStar({ gsap, ScrollTrigger, lenis, reduced, loop }) {
     renderer.clear();
     if (backdrop) backdrop.draw(renderer);
     renderer.render(scene, camera);
+    tuner.tick(dt);
   });
 
   return {

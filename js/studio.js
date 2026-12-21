@@ -135,9 +135,10 @@ void main() {`);
 
   // --- texturas: carga diferida; fuera de alcance (2 pantallas) se liberan de la GPU y vuelven al acercarse ---
   const loader = new THREE.TextureLoader();
-  // (AY-A: en móvil se decodifican fuera del hilo principal, con createImageBitmap: con <img>, la decodificación de los
-  // panoramas al subirlos a la GPU era una tarea de 400–650 ms en mitad del scroll. La misma imagen y el mismo resultado)
-  const bitmaps = !big && 'createImageBitmap' in window;
+  // (AY-A: se decodifican fuera del hilo principal, con createImageBitmap: con <img>, la decodificación de los
+  // panoramas al subirlos a la GPU era una tarea de 400–650 ms en mitad del scroll. La misma imagen y el mismo resultado.
+  // BJ: también en escritorio (el de 5792 px: 250–420 ms en el trace); si falla, con <img> como antes)
+  const bitmaps = 'createImageBitmap' in window;
   const loadTex = (url, done, flip) => {
     if (!bitmaps) { loader.load(url, done); return; }
     const bl = new THREE.ImageBitmapLoader().setOptions(flip ? { imageOrientation: 'flipY', premultiplyAlpha: 'none' } : { premultiplyAlpha: 'none' });

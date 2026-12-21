@@ -69,7 +69,10 @@ export function initWhy({ gsap, ScrollTrigger, reduced, loop, exitFade }) {
     let tops = [];
     let heights = [];
     let metaH = 0;
+    // (BJ: el borde derecho de la lista, medido aquí: solo se mueve en vertical, y leerlo en el loop forzaba el layout)
+    let listRight = 0;
     const measure = () => {
+      listRight = list.getBoundingClientRect().right;
       tops = items.map((it) => it.offsetTop);
       heights = items.map((it) => it.offsetHeight);
       metaH = Math.max(...metas.map((m) => m.offsetHeight)) + META_GAP * 2;
@@ -152,7 +155,7 @@ export function initWhy({ gsap, ScrollTrigger, reduced, loop, exitFade }) {
         });
         // banda de la razón activa (en pantalla): el bokeh se apaga ahí para no restar contraste
         const top = vp.h / 2 - heights[i] / 2 - 24;
-        bokeh.draw(p, breath.v, { top, bottom: top + heights[i] + metaH, right: list.getBoundingClientRect().right });
+        bokeh.draw(p, breath.v, { top, bottom: top + heights[i] + metaH, right: listRight });
         ring.turn(-STOP_STEP * ringStop(fRing(p)));
       } else if (p !== prevP) {
         ring.turn(-STOP_STEP * ringStop(fRing(p)));

@@ -8,6 +8,8 @@
 // tirones). Sin bucle infinito. Pie de la tarjeta activa: número / total, título y su línea. Clic o Enter en una tarjeta:
 // la trae a la posición plana. El destello se pone en la esquina de la tarjeta plana (js/page-star.js: .is-flat y
 // data-active). Todo en el ticker único (loop). Movimiento reducido: una fila de tarjetas normales con su texto debajo.
+import { box } from './viewport.js';
+
 const STEP = 18 * (Math.PI / 180);   // grados entre tarjeta y tarjeta (el original, 14°: con la rueda girada se pisaban)
 const GEO = { u: 0.47, cardW: 0.34, ratio: 1.65, R: 0.78, lift: 0.07 }; // proporciones (u = min(alto, ancho / 0.47))
 const RING = 10;                      // como mínimo, tarjetas en la rueda (el corte queda fuera de pantalla)
@@ -37,7 +39,7 @@ export function initArcCarousel({ root, items, gsap, ScrollTrigger, lenis, loop,
   // siguiente, así no se repiten
   const photoOf = (it, turn = 0) => (it.photos?.length ? it.photos[turn % it.photos.length] : null);
   const card = (it, i, copy, ph = photoOf(it)) => `<div class="arc__card" data-arc-card="${i}"${copy ? ' aria-hidden="true"' : ` role="button" tabindex="0" aria-label="${esc(it.name)}, ${i + 1} de ${n}"`}>
-      ${ph ? `<img src="${esc(ph.src)}" width="${ph.w}" height="${ph.h}" sizes="(max-width: 639px) 70vw, 34vw" alt="${copy ? '' : esc(ph.alt || '')}"${ph.pos ? ` style="object-position: ${esc(ph.pos)}"` : ''} loading="lazy" decoding="async">` : ''}
+      ${ph ? `<img src="${esc(ph.src)}"${ph.sm ? ` srcset="${esc(ph.sm)} 800w, ${esc(ph.src)} ${ph.w}w"` : ''} width="${ph.w}" height="${ph.h}" sizes="(max-width: 639px) 70vw, 34vw" alt="${copy ? '' : esc(ph.alt || '')}"${ph.pos ? ` style="object-position: ${esc(ph.pos)}"` : ''} loading="lazy" decoding="async">` : ''}
     </div>`;
 
   // movimiento reducido: una fila de tarjetas normales, cada una con su texto debajo
@@ -162,5 +164,22 @@ export function initArcCarousel({ root, items, gsap, ScrollTrigger, lenis, loop,
     setActive(k);
     cards.forEach((el, i) => el.classList.toggle('is-flat', i === k));
   });
+  // BJ: la caja en pantalla de la tarjeta plana, calculada con la misma geometría con la que se coloca (lo que daría
+  // getBoundingClientRect, sin forzar el layout en mitad del fotograma). El escenario es sticky (top 0) y es el primer
+  // hijo de la sección; la sección, sin transformaciones: su caja, de la caché (js/viewport.js). La usa el destello
+  // (js/page-star.js) para posarse en su esquina
+  root.arcFlatRect = () => {
+    if (active < 0 || drawn < 0) return null;
+    const rb = box(root);
+    const top = Math.min(Math.max(rb.top, 0), rb.bottom - g.H);
+    const a = offsetOf(active, drawn) * g.step;
+    const cx = rb.left + g.hx + g.R * Math.sin(a);
+    const cy = top + g.hy - g.R * Math.cos(a);
+    const c = Math.abs(Math.cos(a));
+    const s = Math.abs(Math.sin(a));
+    const hw = (g.cw * c + g.ch * s) / 2;
+    const hh = (g.cw * s + g.ch * c) / 2;
+    return { left: cx - hw, right: cx + hw, top: cy - hh, bottom: cy + hh };
+  };
   return { get active() { return active; }, flat: () => cards[active] };
 }

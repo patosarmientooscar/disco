@@ -124,12 +124,14 @@ export function maniMeasure() {
 // se le va hacia arriba (deja de seguirlo), encoge ligado al scroll (en MANI.big.shrink pantallas) hasta la pose de siempre: escala
 // .26 a la derecha del texto, quieto a media pantalla hasta que "Tres oficios" lo tapa. Sin hueco (móvil), encima
 // del texto a la derecha, MANI.big.mob × el tamaño de siempre.
+// (BJ: una sola MediaQueryList; matchMedia() en cada fotograma crea una nueva y la evalúa)
+const MOBILE_MQ = matchMedia('(max-width: 767px)');
 export function maniPose(px) {
   const geo = maniSite.geo || maniMeasure();
   if (!geo) return null;
   const H = vp.h;
   const W = vp.w;
-  const small = MANI.s * UNIT * (matchMedia('(max-width: 767px)').matches ? MOBILE_K : 1) * H;
+  const small = MANI.s * UNIT * (MOBILE_MQ.matches ? MOBILE_K : 1) * H;
   const top = geo.top - px;
   if (geo.right + MANI.gap + WIDTH * small > W - 16) {
     const hPx = small * MANI.big.mob;
@@ -237,12 +239,23 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
   // las fotos de los sectores (se preparan la primera vez que hacen falta)
   const sectorTex = [];
   let sectorPhotos = [];
-  if (list) import('./servicios-data.js').then((m) => { sectorPhotos = m.sectors.map((s) => s.photos?.[0]?.src || null); }).catch(() => {});
+  if (list) import('./servicios-data.js').then((m) => { sectorPhotos = m.sectors.map((s) => s.photos?.[0]?.sm || s.photos?.[0]?.src || null); }).catch(() => {});
   const loader = new THREE.TextureLoader();
+  // BJ: la foto se decodifica fuera del hilo principal (createImageBitmap) y ya a SECTOR_W px de ancho: el reflejo sale
+  // de un cubo de 256 px (pmrem.fromScene), así que se ve igual; con <img>, decodificar y subir la foto entera era un
+  // tirón de 130–210 ms (móvil) cada vez que cambiaba la tarjeta plana. Sin createImageBitmap, como antes
+  const SECTOR_W = 512;
+  const loadSector = (url, done) => {
+    if (!('createImageBitmap' in window)) { loader.load(url, done); return; }
+    fetch(url).then((r) => r.blob())
+      .then((b) => createImageBitmap(b, { resizeWidth: SECTOR_W, resizeQuality: 'high', imageOrientation: 'flipY', premultiplyAlpha: 'none' }))
+      .then((bmp) => { const t = new THREE.Texture(bmp); t.flipY = false; t.needsUpdate = true; done(t); })
+      .catch(() => loader.load(url, done));
+  };
   const sectorEnv = (i) => {
     if (sectorTex[i] !== undefined || !sectorPhotos[i]) return sectorTex[i] || null;
     sectorTex[i] = null;
-    loader.load(sectorPhotos[i], (map) => {
+    loadSector(sectorPhotos[i], (map) => {
       map.colorSpace = THREE.SRGBColorSpace;
       map.wrapS = THREE.RepeatWrapping;
       map.repeat.x = 2;
@@ -251,6 +264,7 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
         sphere.rotation.y = -Math.PI / 2;
       });
       map.dispose();
+      map.image?.close?.(); // (ImageBitmap: ya horneado, se libera)
     });
     return null;
   };
@@ -550,8 +564,10 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
     return k + THREE.MathUtils.clamp((g - TOUR.rest) / (1 - 2 * TOUR.rest), 0, 1);
   };
   const tp = { x: 0, y: 0, s: TOUR.s, rx: 0 };
+  // (BJ: las tarjetas del bento no llevan transformaciones (js/bento.js): su caja, de la caché de js/viewport.js; con
+  // getBoundingClientRect, en el loop y después de que GSAP escriba, se forzaba el layout en cada fotograma)
   const cornerNow = (card) => {
-    const r = card.getBoundingClientRect();
+    const r = box(card);
     return { x: r.right + off()[0], y: r.top + off()[1] };
   };
   const tourPose = (u) => {
@@ -591,9 +607,9 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
   const mp = { x: 0, y: 0, init: false, row: -1 };
   const hop = { f: 1, from: null, tw: null };
   const flatCorner = () => {
-    const c = list.querySelector('.arc__card.is-flat');
-    if (!c) return null;
-    const r = c.getBoundingClientRect();
+    // (BJ: calculada con la geometría del carrusel, js/arc-carousel.js → arcFlatRect: sin forzar el layout)
+    const r = list.arcFlatRect?.() || list.querySelector('.arc__card.is-flat')?.getBoundingClientRect();
+    if (!r) return null;
     return { x: r.right + off()[0], y: r.top + off()[1] };
   };
   const matePose = (ratio) => {
@@ -960,7 +976,7 @@ export async function initPageStar({ gsap, ScrollTrigger, lenis, loop, reduced }
         if (tw > 0.6 && Math.abs(uS - near) < TOUR.land) light(near);
         else if (tw < 0.3) light(-1);
         if (litCard) {
-          const r = litCard.getBoundingClientRect();
+          const r = box(litCard); // (BJ: caché; el bento no se transforma)
           const sx = ((cur.x + 1) / 2) * vp.w - r.left;
           const sy = ((1 - cur.y) / 2) * H - r.top;
           litCard.style.setProperty('--sx', `${sx.toFixed(0)}px`);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { gpuOK, levelDpr } from './gpu.js';
+import { gpuOK, levelDpr, dprTuner } from './gpu.js';
 import { vp } from './viewport.js';
 
 // Núcleo del destello 3D de plata, común a la home (js/star.js) y a las páginas interiores (js/hero-star.js,
@@ -75,11 +75,11 @@ export function sharedModel(renderer) {
 // cámara y cada uno su escena; nunca a la vez. draw() apunta quién pintó lo último (también en el canvas:
 // data-star = hero | page, para las pruebas); blank() solo borra lo suyo.
 // Sin WebGL: null (el hero sigue con su vídeo y en el footer cae la estrella del logo).
-// CALIDAD ADAPTATIVA: measure(dt) cuenta los fotogramas dibujados; cada 2 s, si van por debajo de 50 fps, baja un
-// escalón, en este orden: DPR a 1 → la fugaz con 3 copias en vez de 8 (nunca se quita: js/star-trail.js) → sin los
-// reflejos vivos del vídeo (gl.quality).
-const GL_DPR = { desk: 1.75, mob: 1.25 };
-const QUALITY = { window: 2, min: 50 };
+// CALIDAD ADAPTATIVA (BJ: js/gpu.js → dprTuner): measure(dt) cuenta los fotogramas dibujados; cada 1 s, por debajo
+// de 50 fps baja un escalón y, si sobra (57 fps tres veces seguidas), sube uno. En este orden: la resolución interna
+// (DPR 1.5 → 1.25 → 1) → la fugaz con 3 copias en vez de 8 (nunca se quita: js/star-trail.js) → sin los reflejos
+// vivos del vídeo (gl.quality).
+const GL_DPR = { desk: 1.5, mob: 1 }; // BJ: a pantalla completa, como mucho 1.5 (móvil, 1)
 let gl;
 export function sharedGL() {
   if (gl !== undefined) return gl;
@@ -91,6 +91,7 @@ export function sharedGL() {
     gl = null;
     return gl;
   }
+  renderer.debug.checkShaderErrors = false; // (BJ: sin esperas síncronas a la GPU al compilar)
   const mobile = () => matchMedia('(max-width: 767px)').matches;
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -103,7 +104,16 @@ export function sharedGL() {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 0.1, 100);
   const view = { halfW: 1, halfH: 1, w: 1, h: 1, mobile: false };
   const subs = [];
-  const quality = { dpr: true, trail: true, live: true, step: 0 };
+  const quality = { trail: true, live: true };
+  const maxDpr = () => Math.min(devicePixelRatio || 1, levelDpr(mobile() ? GL_DPR.mob : GL_DPR.desk));
+  const tuner = dprTuner({
+    max: maxDpr,
+    apply: (d) => { renderer.setPixelRatio(d); renderer.setSize(vp.w, vp.h); },
+    extra: [
+      { down: () => { quality.trail = false; }, up: () => { quality.trail = true; } },
+      { down: () => { quality.live = false; }, up: () => { quality.live = true; } },
+    ],
+  });
   const resize = () => {
     const w = vp.w;
     const h = vp.h;
@@ -111,7 +121,7 @@ export function sharedGL() {
     camera.position.set(0, 0, w >= h ? CAMERA_Z : Math.max(CAMERA_Z, (5.2 * h) / w));
     camera.updateProjectionMatrix();
     view.mobile = mobile();
-    renderer.setPixelRatio(quality.dpr ? Math.min(devicePixelRatio, levelDpr(view.mobile ? GL_DPR.mob : GL_DPR.desk)) : 1);
+    renderer.setPixelRatio(tuner.reset());
     renderer.setSize(w, h);
     view.halfH = camera.position.z * Math.tan(THREE.MathUtils.degToRad(FOV / 2));
     view.halfW = view.halfH * camera.aspect;
@@ -127,13 +137,6 @@ export function sharedGL() {
   // texturas de un renderer ya liberado)
   window.addEventListener('pagehide', (e) => { if (!e.persisted) setTimeout(() => renderer.dispose(), 0); });
   let owner = null;
-  const fps = { t: 0, n: 0 };
-  const lower = () => {
-    quality.step++;
-    if (quality.step === 1) { quality.dpr = false; renderer.setPixelRatio(1); renderer.setSize(vp.w, vp.h); }
-    else if (quality.step === 2) quality.trail = false;
-    else if (quality.step === 3) quality.live = false;
-  };
   gl = {
     renderer,
     canvas,
@@ -144,16 +147,8 @@ export function sharedGL() {
     blank(who) { if (owner === who) { renderer.clear(); owner = null; canvas.dataset.star = ''; } },
     get owner() { return owner; },
     quality,
-    // tras cada dibujo (el tiempo real del fotograma, en s): ventanas de 2 s mientras queden escalones
-    measure(dt) {
-      if (quality.step >= 3 || document.hidden) return;
-      fps.t += dt;
-      fps.n++;
-      if (fps.t < QUALITY.window) return;
-      if (fps.n / fps.t < QUALITY.min) lower();
-      fps.t = 0;
-      fps.n = 0;
-    },
+    // tras cada dibujo (el tiempo real del fotograma, en s)
+    measure(dt) { tuner.tick(dt); },
   };
   return gl;
 }

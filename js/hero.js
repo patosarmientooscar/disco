@@ -23,7 +23,8 @@ const loadOgl = () => (ogl ||= import('ogl').then((O) => ({ Renderer, Program, M
 // va lento, baja de escalón (QUALITY: resolución, iteraciones y DPR), vuelve a medir cada 2 s y sube si va sobrado.
 // Si se pierde el contexto WebGL, se monta otro solo. Con ?debug, la consola dice qué ha hecho y por qué.
 // (LEGACY: la estela con el Flowmap de OGL está en legacy/js/hero-flowmap.js)
-const MAX_DPR = matchMedia('(max-width: 767px)').matches ? 1.25 : 2; // móvil: como mucho 1.25
+// BJ: lienzo a pantalla completa: DPR como mucho 1.5 (móvil, 1; allí el fluido no se monta: no hay ratón)
+const MAX_DPR = matchMedia('(max-width: 767px)').matches ? 1 : 1.5;
 // escalones de calidad: lado corto de la simulación y del mapa de pliegues (más resolución = filamentos más finos),
 // iteraciones de presión y DPR. El 0 es el aprobado; empieza según el nivel de la GPU y se mueve midiendo
 const QUALITY = [

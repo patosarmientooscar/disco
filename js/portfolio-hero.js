@@ -1,5 +1,5 @@
 import { initBallColor } from './portfolio-ball-color.js';
-import { vp } from './viewport.js';
+import { vp, box } from './viewport.js';
 
 // Hero de portfolio: la bola de espejos real, etalonada en naranja (el vídeo de js/config.js → pageHeroes.portfolio,
 // en dos versiones: horizontal 2560 y vertical, VERSIONS; el hero común, en js/page-hero.js, que elige la versión,
@@ -28,7 +28,7 @@ const VERSIONS = {
 const ZOOM = 1.18;
 const RATE = { max: 1.8, speed: 30, lerp: 0.06, still: 0.8 }; // playbackRate: 1 + |velocidad de Lenis| / speed (hasta 1.8); reducido: 0.8 fijo
 const TITLE = { x: 160, fade: 1.6 };              // px a la izquierda al final de la salida; se va antes de acabar
-const DOTS = { n: 140, min: 3, max: 14, aMin: 0.15, aMax: 0.7, parallax: 12, glow: 150, glowGain: 1.4, dpr: 2, dprMob: 1.25 };
+const DOTS = { n: 140, min: 3, max: 14, aMin: 0.15, aMax: 0.7, parallax: 12, glow: 150, glowGain: 1.4, dpr: 1.5, dprMob: 1 }; // (BJ: DPR como mucho 1.5; móvil, 1)
 // los reflejos, del color del vídeo: núcleo cálido y halo naranja (uno de cada cinco, todo naranja); con otro color de
 // la bola, los de su paleta (js/portfolio-ball-color.js → COLORS)
 const DOT_CORE = '255 214 187';                   // #ffd6bb
@@ -191,7 +191,7 @@ export function initBallHero({ lenis, loop, reduced }) {
   loop.add((time, ratio) => {
     if (document.hidden) return;
     const H = vp.h;
-    const sr = stage.getBoundingClientRect();
+    const sr = box(stage); // (BJ: caché, js/viewport.js: sin forzar el layout en cada fotograma; el escenario no se transforma)
     const s = Math.max(0, -sr.top) / H;                  // pantallas bajadas desde el principio del hero
     const p = Math.min(1, Math.max(0, -sr.top / sr.height)); // salida del hero (0 → 1)
     const a = 1 - Math.pow(1 - 0.08, ratio);

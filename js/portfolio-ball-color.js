@@ -217,7 +217,8 @@ function makeGL(look, video) {
   const resize = () => {
     size.cw = look.clientWidth || 1;
     size.ch = look.clientHeight || 1;
-    size.dpr = Math.min(devicePixelRatio || 1, levelDpr(2));
+    // (BJ: lienzo grande: DPR como mucho 1.5; móvil, 1. Solo pinta con la bola en otro color: en naranja se ve el vídeo)
+    size.dpr = Math.min(devicePixelRatio || 1, levelDpr(matchMedia('(max-width: 767px)').matches ? 1 : 1.5));
     size.w = Math.max(1, Math.round(size.cw * size.dpr));
     size.h = Math.max(1, Math.round(size.ch * size.dpr));
     canvas.width = size.w;
